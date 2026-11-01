@@ -20,11 +20,11 @@ def minimal(**over):
         "id": "99-test",
         "sources": {"kitchen": KITCHEN},
         "shots": {
-            "hx": {"source": "kitchen", "start": 0.0, "end": 2.0},
-            "b1": {"source": "kitchen", "start": 2.0, "end": 4.0},
+            "hx": {"source": "kitchen", "start": 0.0, "end": 10.0},
+            "b1": {"source": "kitchen", "start": 10.0, "end": 20.0},
         },
         "beats": [{"shot": "b1"}],
-        "endcard": {"ar": "اسألني بالتعليقات", "en": "ask below", "dur": 5.0},
+        "endcard": {"ar": "اسألني بالتعليقات", "en": "ask below", "dur": 10.0},
         "variants": [{"name": "a", "hook": "hx", "endcard": {"type": "card"}}],
         "overlays": [{"id": "hook", "ar": "نص على الشاشة", "en": "on-screen line", "from": 0.0, "dur": 2.0}],
         "caption_en": WORDS,
@@ -96,6 +96,24 @@ class ValidateTests(unittest.TestCase):
     def test_overlay_must_fit_reel_end(self):
         r = minimal(overlays=[{"id": "late", "ar": "x", "en": "y", "from": 31.0, "dur": 5.0}])
         self.assertTrue(any("beyond reel end" in e for e in errors_of(r)), errors_of(r))
+
+    def test_forbidden_figure_in_captions_errors(self):
+        r = minimal(caption_en=WORDS + " 1000 cfm")
+        self.assertTrue(any("caption_en" in e and "invented figure" in e for e in errors_of(r)),
+                        errors_of(r))
+        r = minimal(caption_ar="نص 1000 cfm آخر")
+        self.assertTrue(any("caption_ar" in e and "invented figure" in e for e in errors_of(r)),
+                        errors_of(r))
+
+    def test_instagram_length_enforced_before_build(self):
+        r = minimal(caption_ar="طويل " * 900)
+        self.assertTrue(any("Instagram caption" in e for e in errors_of(r)), errors_of(r))
+
+    def test_reel_total_must_be_30_to_40s(self):
+        r = minimal(shots={"hx": {"source": "kitchen", "start": 0.0, "end": 5.0},
+                           "b1": {"source": "kitchen", "start": 5.0, "end": 10.0}},
+                    endcard={"ar": "x", "en": "y", "dur": 5.0})
+        self.assertTrue(any("outside 30-40s" in e for e in errors_of(r)), errors_of(r))
 
 
 class BuildInstagramTests(unittest.TestCase):

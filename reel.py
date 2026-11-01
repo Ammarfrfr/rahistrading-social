@@ -115,11 +115,14 @@ def validate_recipe(recipe, here):
         else:
             h = shots[v["hook"]]
             if h.get("source") in durations and ec is not None:
-                variant_ends.append((h["end"] - h["start"])
-                                    + sum(shots.get(b.get("shot"), {}).get("end", 0)
-                                          - shots.get(b.get("shot"), {}).get("start", 0)
-                                          for b in recipe.get("beats", []))
-                                    + ec["dur"])
+                end = (h["end"] - h["start"])
+                end += sum(shots.get(b.get("shot"), {}).get("end", 0)
+                           - shots.get(b.get("shot"), {}).get("start", 0)
+                           for b in recipe.get("beats", []))
+                end += ec["dur"]
+                variant_ends.append((vname, end))
+                if not 30 <= end <= 40:
+                    errors.append(f"variant {vname}: reel total {end:.1f}s outside 30-40s")
         vec = v.get("endcard")
         if not isinstance(vec, dict) or vec.get("type") not in ("image", "card"):
             errors.append(f"variant {vname}: endcard type must be 'image' or 'card'")
@@ -133,8 +136,9 @@ def validate_recipe(recipe, here):
         frm, dur = ov.get("from"), ov.get("dur")
         if not (isinstance(frm, (int, float)) and isinstance(dur, (int, float)) and frm >= 0 and dur > 0):
             errors.append(f"{where}: bad window (from/dur)")
-        elif variant_ends and frm + dur > min(variant_ends) + 1e-6:
-            errors.append(f"{where}: {frm + dur:.1f}s beyond reel end ({min(variant_ends):.1f}s)")
+        elif variant_ends and frm + dur > min(e for _, e in variant_ends) + 1e-6:
+            errors.append(f"{where}: {frm + dur:.1f}s beyond reel end "
+                          f"({min(e for _, e in variant_ends):.1f}s)")
         _check_figures(ov.get("ar", ""), f"{where}.ar", errors)
         _check_figures(ov.get("en", ""), f"{where}.en", errors)
 
@@ -154,6 +158,16 @@ def validate_recipe(recipe, here):
         for t in tags:
             if not t.startswith("#") or " " in t:
                 errors.append(f"bad {key} tag -> {t!r}")
+    # captions are screened like slides: no invented figures, and the combined
+    # Instagram text must fit before we encode anything
+    _check_figures(cap_en, "caption_en", errors)
+    _check_figures(recipe.get("caption_ar", ""), "caption_ar", errors)
+    if (recipe.get("caption_en") and recipe.get("caption_ar")
+            and recipe.get("hashtags_en") and recipe.get("hashtags_ar")):
+        try:
+            build_instagram(recipe)
+        except SystemExit as e:
+            errors.append(str(e))
 
     # music: optional, but a named track must exist
     music = recipe.get("music")
@@ -175,14 +189,15 @@ def build_timeline(recipe, variant_name):
 
     def seg(shot_name):
         s = shots[shot_name]
-        return {"shot": shot_name, "source": Path(recipe["sources"][s["source"]]),
+        # assets anchor to the repo root, never to the caller's cwd
+        return {"shot": shot_name, "source": HERE / recipe["sources"][s["source"]],
                 "start": float(s["start"]), "dur": float(s["end"] - s["start"])}
 
     segments = [seg(variant["hook"])] + [seg(b["shot"]) for b in recipe.get("beats", [])]
 
     endcard_cfg = variant["endcard"]
     endcard = {"type": endcard_cfg["type"],
-               "image": Path(endcard_cfg["image"]) if endcard_cfg.get("image") else None,
+               "image": HERE / endcard_cfg["image"] if endcard_cfg.get("image") else None,
                "dur": float(recipe["endcard"]["dur"])}
 
     total = sum(s["dur"] for s in segments) + endcard["dur"]
@@ -281,7 +296,12 @@ def render_overlays(recipe, timeline, outdir):
 
 
 VIDEO_FILTERS = "fps=30,scale=1080:1920:flags=lanczos,unsharp=5:5:0.6:5:5:0.0,setsar=1"
-ENCODE_V = ["-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p"]
+# Every encoded stream carries identical colour tags (bt709/tv/yuv420p): a JPEG end card
+# with foreign tags made the -c copy concat hand the final filtergraph a mid-stream param
+# change, which dropped frames (2.9s hole) and corrupted loudnorm when no music was mixed.
+ENCODE_V = ["-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p",
+            "-colorspace", "bt709", "-color_primaries", "bt709",
+            "-color_trc", "bt709", "-color_range", "tv"]
 ENCODE_A = ["-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "128k"]
 
 
@@ -298,7 +318,10 @@ def probe(path):
             "dur": float(data["format"]["duration"]),
             "has_audio": any(s["codec_type"] == "audio" for s in data["streams"]),
             "rate": next((int(s.get("sample_rate", 0)) for s in data["streams"]
-                          if s["codec_type"] == "audio"), 0)}
+                          if s["codec_type"] == "audio"), 0),
+            "frames": int(video.get("nb_frames") or 0),
+            "color_space": video.get("color_space", "unknown"),
+            "color_range": video.get("color_range", "unknown")}
 
 
 def _run(cmd, what):
@@ -316,10 +339,12 @@ def prep_segments(timeline, workdir, site_db):
 
     for i, seg in enumerate(timeline["segments"], 1):
         dest = workdir / f"{i:02d}-{seg['shot']}.mp4"
+        # -ss on input (fast seek), -t on output: input-side -t overshot ~2 frames per
+        # segment and accumulated into a 0.4s end-card drift
         _run(["ffmpeg", "-y", "-v", "error",
-              "-ss", str(seg["start"]), "-t", str(seg["dur"]), "-i", str(seg["source"]),
+              "-ss", str(seg["start"]), "-i", str(seg["source"]),
               "-vf", VIDEO_FILTERS, "-af", f"volume={site_db}dB",
-              *ENCODE_V, *ENCODE_A, str(dest)], dest.name)
+              *ENCODE_V, *ENCODE_A, "-t", str(seg["dur"]), str(dest)], dest.name)
         paths.append(dest)
 
     ec = timeline["endcard"]
@@ -329,12 +354,16 @@ def prep_segments(timeline, workdir, site_db):
     if ec["type"] == "card":
         if not still or not Path(still).exists():
             raise SystemExit("card.png not rendered yet — call render_overlays first")
-        pre = ["-vf", "fps=30,setsar=1"]  # single video input, default maps pick png + silence
+        # RGB in, bt709/limited out — matches every other segment's tags
+        pre = ["-vf", "fps=30,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1"]
     else:
-        graph = ("[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
+        # stills (JPEG full-range yuvj, PNG rgb) round-trip through RGB so swscale does
+        # the matrix/range work with the source's real tags — never a mislabel
+        graph = ("[0:v]format=rgb24,scale=1080:1920:force_original_aspect_ratio=increase,"
                  "crop=1080:1920,boxblur=20:2,setsar=1[bg];"
-                 "[0:v]scale=1080:1920:force_original_aspect_ratio=decrease[fg];"
-                 "[bg][fg]overlay=(W-w)/2:(H-h)/2,fps=30,setsar=1[vo]")
+                 "[0:v]format=rgb24,scale=1080:1920:force_original_aspect_ratio=decrease[fg];"
+                 "[bg][fg]overlay=(W-w)/2:(H-h)/2,fps=30,"
+                 "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1[vo]")
         pre = ["-filter_complex", graph, "-map", "[vo]", "-map", "1:a"]
     _run(["ffmpeg", "-y", "-v", "error",
           "-loop", "1", "-t", dur, "-i", str(still),
@@ -388,7 +417,7 @@ def assemble(timeline, seg_paths, overlays_dir, music, out_mp4):
 
     _run(["ffmpeg", "-y", "-v", "error", *inputs,
           "-filter_complex", graph, "-map", "[v]", "-map", "[a]", "-t", str(timeline["total"]),
-          "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p",
+          *ENCODE_V, "-fps_mode", "cfr", "-r", "30",
           "-c:a", "aac", "-ar", "48000", "-b:a", "192k", str(out_mp4)], out_mp4.name)
     return out_mp4
 
@@ -449,9 +478,11 @@ def main(argv=None):
 
     names = [v["name"] for v in recipe["variants"]] if a.variant == "all" else [a.variant]
     music = HERE / recipe["music"] if recipe.get("music") else None
+    outbase = Path(a.out)
+    outbase = outbase if outbase.is_absolute() else HERE / outbase
     for vn in names:
         timeline = build_timeline(recipe, vn)
-        outdir = Path(a.out) / timeline["outdir_name"]
+        outdir = outbase / timeline["outdir_name"]
         outdir.mkdir(parents=True, exist_ok=True)
         render_overlays(recipe, timeline, outdir / "_overlays")
         segs = prep_segments(timeline, outdir / "_segments", recipe.get("site_audio_db", -12))

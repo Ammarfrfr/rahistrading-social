@@ -8,7 +8,7 @@ from reel import build_timeline, load_recipe
 
 HERE = Path(__file__).resolve().parents[1]
 REAL = HERE / "reels" / "01-kitchen-reel.json"
-KITCHEN = Path("data/WhatsApp Video 2026-10-26 at 19.08.47.mp4")
+KITCHEN = HERE / "data" / "WhatsApp Video 2026-10-26 at 19.08.47.mp4"
 
 
 class TimelineTests(unittest.TestCase):
@@ -48,7 +48,8 @@ class TimelineTests(unittest.TestCase):
 
     def test_endcard_spec(self):
         self.assertEqual(self.a["endcard"]["type"], "image")
-        self.assertEqual(self.a["endcard"]["image"], Path("data/WhatsApp Image 2026-10-26 at 19.08.53.jpeg"))
+        self.assertEqual(self.a["endcard"]["image"],
+                         HERE / "data" / "WhatsApp Image 2026-10-26 at 19.08.53.jpeg")
         self.assertIsNone(self.b["endcard"]["image"])
         self.assertEqual(self.b["endcard"]["type"], "card")
         self.assertAlmostEqual(self.a["endcard"]["dur"], 5.0)
@@ -60,6 +61,15 @@ class TimelineTests(unittest.TestCase):
     def test_unknown_variant_raises(self):
         with self.assertRaises(SystemExit):
             build_timeline(self.recipe, "ghost")
+
+    def test_assets_absolute_against_repo_root(self):
+        """Validation resolves against the repo; the build must too, whatever the cwd."""
+        for seg in self.a["segments"]:
+            self.assertTrue(seg["source"].is_absolute(), seg)
+            self.assertTrue(str(seg["source"]).startswith(str(HERE)), seg)
+        img = self.a["endcard"]["image"]
+        self.assertTrue(img.is_absolute())
+        self.assertTrue(str(img).startswith(str(HERE)))
 
 
 if __name__ == "__main__":

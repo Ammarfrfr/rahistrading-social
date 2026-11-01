@@ -63,7 +63,9 @@ class PrepSegmentsTests(unittest.TestCase):
 
     def test_segment_duration(self):
         paths = prep_segments(self.timeline, self.workdir("w2"), -12)
-        self.assertAlmostEqual(probe(paths[0])["dur"], SEG["dur"], delta=0.15)
+        # output-side -t must land within half a frame of the request; the old input-side
+        # -t overshot by ~2 frames and accumulated into a 0.4s end-card shift
+        self.assertAlmostEqual(probe(paths[0])["dur"], SEG["dur"], delta=0.045)
 
     def test_site_db_applied(self):
         loud = prep_segments(self.timeline, self.workdir("w3"), 0)[0]
@@ -109,6 +111,7 @@ class AssembleTests(unittest.TestCase):
         d = Path(cls.tmp.name)
         cls.clip = d / "clip.mp4"
         cls.fan = d / "fan.png"
+        cls.fan_jpg = d / "fan.jpg"  # real-class fixture: JPEGs decode full-range (yuvj420p/bt470bg)
         subprocess.run(
             ["ffmpeg", "-y", "-v", "error",
              "-f", "lavfi", "-i", "testsrc2=size=480x854:rate=29.97:duration=2",
@@ -118,6 +121,11 @@ class AssembleTests(unittest.TestCase):
         subprocess.run(
             ["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
              "-i", "color=c=orange:size=480x480:duration=0.1", "-frames:v", "1", str(cls.fan)],
+            check=True)
+        subprocess.run(
+            ["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+             "-i", "color=c=orange:size=480x480:duration=0.1", "-frames:v", "1",
+             "-pix_fmt", "yuvj420p", "-q:v", "2", str(cls.fan_jpg)],
             check=True)
         cls.music = d / "music.mp3"
         subprocess.run(
@@ -129,18 +137,23 @@ class AssembleTests(unittest.TestCase):
             "segments": [{"shot": f"s{i}", "source": cls.clip, "start": 0.2, "dur": cls.SEG_DUR}
                          for i in range(1, 4)],
             "overlays": [{"id": "ov", "ar": "نص", "en": "line", "from": 0.0, "dur": cls.SEG_DUR}],
-            "endcard": {"type": "image", "image": cls.fan, "dur": 1.5, "ar": "x", "en": "y"},
+            "endcard": {"type": "image", "image": cls.fan_jpg, "dur": 1.5, "ar": "x", "en": "y"},
             "total": cls.TOTAL,
             "outdir_name": "99-asm-a",
         }
         segs = prep_segments(cls.timeline, d / "segs", -12)
         cls.ovdir = render_overlays({}, cls.timeline, d / "ov")
 
-        cls.out_with_music = d / "with-music.mp4"
-        from reel import assemble
-        assemble(cls.timeline, segs, cls.ovdir, cls.music, cls.out_with_music)
-        cls.out_no_music = d / "no-music.mp4"
-        assemble(cls.timeline, segs, cls.ovdir, None, cls.out_no_music)
+        # a SystemExit from ffmpeg inside setUpClass would abort the whole runner;
+        # turn it into a loud AssertionError so only this class fails
+        try:
+            cls.out_with_music = d / "with-music.mp4"
+            from reel import assemble
+            assemble(cls.timeline, segs, cls.ovdir, cls.music, cls.out_with_music)
+            cls.out_no_music = d / "no-music.mp4"
+            assemble(cls.timeline, segs, cls.ovdir, None, cls.out_no_music)
+        except SystemExit as e:
+            raise AssertionError(f"assemble failed: {e}") from None
 
     @classmethod
     def tearDownClass(cls):
@@ -152,13 +165,19 @@ class AssembleTests(unittest.TestCase):
         self.assertAlmostEqual(p["fps"], 30.0, delta=0.01)
         self.assertTrue(p["has_audio"])
         self.assertEqual(p["rate"], 48000, "output must stay at 48kHz for IG (loudnorm drifts to 96k)")
-        self.assertAlmostEqual(p["dur"], self.TOTAL, delta=0.2)
+        self.assertAlmostEqual(p["dur"], self.TOTAL, delta=0.1)
+        # CFR contract: a ~30fps frame count over the full duration — the JPEG end-card
+        # colour mismatch used to drop ~87 frames here (2.9s hole in the real reel)
+        self.assertAlmostEqual(p["frames"], 30 * self.TOTAL, delta=6,
+                               msg=f"{p['frames']} frames for {self.TOTAL}s")
+        self.assertEqual(p["color_space"], "bt709")
+        self.assertEqual(p["color_range"], "tv")
 
     def test_assemble_music_absent(self):
         p = probe(self.out_no_music)
         self.assertTrue(p["has_audio"])
         self.assertTrue(self.out_no_music.exists())
-        self.assertAlmostEqual(p["dur"], self.TOTAL, delta=0.2)
+        self.assertAlmostEqual(p["dur"], self.TOTAL, delta=0.1)
 
     def test_no_clipping(self):
         self.assertLessEqual(max_volume(self.out_with_music), -0.5)
@@ -205,6 +224,23 @@ class AssembleTests(unittest.TestCase):
                      cwd=here, capture_output=True, text=True)
         self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
         self.assertIn("invented figure", bad.stdout)
+
+
+class CliBuildTests(unittest.TestCase):
+    """The real product path: full CLI build of variant b must print the no-music note."""
+
+    def test_cli_build_prints_no_music_note(self):
+        import subprocess as sp
+        import sys as sysmod
+
+        here = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            r = sp.run([sysmod.executable, "reel.py", "reels/01-kitchen-reel.json",
+                        "--variant", "b", "--out", tmp],
+                       cwd=here, capture_output=True, text=True, timeout=300)
+            self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
+            self.assertIn("no music track", r.stdout)
+            self.assertTrue((Path(tmp) / "01-kitchen-reel-b" / "reel.mp4").exists())
 
 
 if __name__ == "__main__":
