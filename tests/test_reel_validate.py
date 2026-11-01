@@ -45,9 +45,19 @@ def errors_of(recipe):
 
 class ValidateTests(unittest.TestCase):
     def test_real_recipe_is_valid(self):
-        errors, warnings = validate_recipe(load_recipe(REAL), HERE)
+        recipe = load_recipe(REAL)
+        errors, warnings = validate_recipe(recipe, HERE)
         self.assertEqual(errors, [])
-        self.assertTrue(any("no music track" in w for w in warnings), warnings)
+        self.assertFalse(any("no music track" in w for w in warnings), warnings)
+        self.assertIn("Kevin MacLeod", build_instagram(recipe))
+
+    def test_build_instagram_includes_music_credit(self):
+        r = minimal(music_credit='Music: "X" by Y — CC BY 4.0')
+        ig = build_instagram(r)
+        self.assertIn('Music: "X" by Y — CC BY 4.0', ig)
+        self.assertLess(ig.index("CC BY 4.0"), ig.index("\U0001F4CD Doha, Qatar"),
+                        "credit must sit between the copy and the location line")
+        self.assertNotIn("CC BY 4.0", build_instagram(minimal()), "no credit when none configured")
 
     def test_missing_source_file_errors(self):
         r = minimal(sources={"kitchen": "data/nope.mp4"})

@@ -441,8 +441,10 @@ def write_outputs(recipe, timeline, outdir):
 
 
 def build_instagram(recipe):
-    """Arabic first, English second, Doha line, deduped hashtags. Same house shape as make_pack."""
+    """Arabic first, English second, music credit, Doha line, deduped hashtags."""
     body = recipe["caption_ar"].strip() + DIVIDER + recipe["caption_en"].strip()
+    if recipe.get("music_credit"):
+        body += "\n\n" + recipe["music_credit"].strip()
     body += "\n\n\U0001F4CD Doha, Qatar"
     tags = " ".join(dict.fromkeys(recipe["hashtags_ar"] + recipe["hashtags_en"]))
     ig = f"{body}\n\n{tags}"

@@ -1,0 +1,10 @@
+Track:  "Shiny Tech"
+Artist: Kevin MacLeod (incompetech.com)
+License: Creative Commons Attribution 4.0 (CC BY 4.0)
+         https://creativecommons.org/licenses/by/4.0/
+Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100801
+Downloaded: 2026-11-01
+
+CC BY 4.0 permits commercial use (including brand social posts) provided the
+creator is credited. The credit line lives in the reel recipe's "music_credit"
+field and is appended to every generated Instagram caption automatically.

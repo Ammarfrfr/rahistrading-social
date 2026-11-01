@@ -59,7 +59,10 @@ image names missing from `./images`.
 - **Music:** drop a commercially cleared track into `data/music/` and name it in the
   recipe's `"music"` field. Without one the reel builds on the worksite audio alone.
   @rahissheikhtrading is a business account, so Instagram's licensed library is off
-  limits — use Meta Sound Collection or Pixabay, not in-app trending songs.
+  limits — use Meta Sound Collection or Pixabay, not in-app trending songs. If the
+  track's licence needs attribution (CC BY), put the credit in `"music_credit"` and
+  it is appended to every generated caption automatically (current track:
+  Kevin MacLeod's "Shiny Tech", CC BY 4.0 — see `data/music/LICENSE.txt`).
 - Sources are 480px WhatsApp files: upscale softness is accepted, so shots stay
   tight. Overlay copy and shot timings live in `reels/*.json` — re-run `--check`
   after any edit (it also blocks invented figures, same as `check.py`).

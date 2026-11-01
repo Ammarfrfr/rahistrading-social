@@ -227,15 +227,21 @@ class AssembleTests(unittest.TestCase):
 
 
 class CliBuildTests(unittest.TestCase):
-    """The real product path: full CLI build of variant b must print the no-music note."""
+    """Product path: a build of a music-less recipe prints the note and ships a reel."""
 
     def test_cli_build_prints_no_music_note(self):
+        import json as jsonmod
         import subprocess as sp
         import sys as sysmod
 
         here = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as tmp:
-            r = sp.run([sysmod.executable, "reel.py", "reels/01-kitchen-reel.json",
+            recipe = jsonmod.loads((here / "reels" / "01-kitchen-reel.json").read_text(encoding="utf-8"))
+            recipe["music"] = None
+            recipe.pop("music_credit", None)
+            tmp_recipe = Path(tmp) / "no-music.json"
+            tmp_recipe.write_text(jsonmod.dumps(recipe, ensure_ascii=False), encoding="utf-8")
+            r = sp.run([sysmod.executable, "reel.py", str(tmp_recipe),
                         "--variant", "b", "--out", tmp],
                        cwd=here, capture_output=True, text=True, timeout=300)
             self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
