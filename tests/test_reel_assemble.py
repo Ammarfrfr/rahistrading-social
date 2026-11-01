@@ -95,5 +95,111 @@ class PrepSegmentsTests(unittest.TestCase):
             prep_segments(tl, self.workdir("w7"), -12)
 
 
+class AssembleTests(unittest.TestCase):
+    """Synthetic end-to-end: 3 segments + 1.5s end card + one overlay + sine music."""
+
+    SEG_DUR = 1.5
+    TOTAL = 3 * SEG_DUR + 1.5
+
+    @classmethod
+    def setUpClass(cls):
+        from reel import build_timeline, load_recipe, prep_segments, render_overlays
+
+        cls.tmp = tempfile.TemporaryDirectory()
+        d = Path(cls.tmp.name)
+        cls.clip = d / "clip.mp4"
+        cls.fan = d / "fan.png"
+        subprocess.run(
+            ["ffmpeg", "-y", "-v", "error",
+             "-f", "lavfi", "-i", "testsrc2=size=480x854:rate=29.97:duration=2",
+             "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(cls.clip)],
+            check=True)
+        subprocess.run(
+            ["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+             "-i", "color=c=orange:size=480x480:duration=0.1", "-frames:v", "1", str(cls.fan)],
+            check=True)
+        cls.music = d / "music.mp3"
+        subprocess.run(
+            ["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+             "-i", f"sine=frequency=220:duration={AssembleTests.TOTAL}",
+             "-ac", "2", "-b:a", "128k", str(cls.music)],
+            check=True)
+        cls.timeline = {
+            "segments": [{"shot": f"s{i}", "source": cls.clip, "start": 0.2, "dur": cls.SEG_DUR}
+                         for i in range(1, 4)],
+            "overlays": [{"id": "ov", "ar": "نص", "en": "line", "from": 0.0, "dur": cls.SEG_DUR}],
+            "endcard": {"type": "image", "image": cls.fan, "dur": 1.5, "ar": "x", "en": "y"},
+            "total": cls.TOTAL,
+            "outdir_name": "99-asm-a",
+        }
+        segs = prep_segments(cls.timeline, d / "segs", -12)
+        cls.ovdir = render_overlays({}, cls.timeline, d / "ov")
+
+        cls.out_with_music = d / "with-music.mp4"
+        from reel import assemble
+        assemble(cls.timeline, segs, cls.ovdir, cls.music, cls.out_with_music)
+        cls.out_no_music = d / "no-music.mp4"
+        assemble(cls.timeline, segs, cls.ovdir, None, cls.out_no_music)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_assemble_output_specs(self):
+        p = probe(self.out_with_music)
+        self.assertEqual((p["width"], p["height"]), (1080, 1920))
+        self.assertAlmostEqual(p["fps"], 30.0, delta=0.01)
+        self.assertTrue(p["has_audio"])
+        self.assertAlmostEqual(p["dur"], self.TOTAL, delta=0.2)
+
+    def test_assemble_music_absent(self):
+        p = probe(self.out_no_music)
+        self.assertTrue(p["has_audio"])
+        self.assertTrue(self.out_no_music.exists())
+        self.assertAlmostEqual(p["dur"], self.TOTAL, delta=0.2)
+
+    def test_no_clipping(self):
+        self.assertLessEqual(max_volume(self.out_with_music), -0.5)
+
+    def test_write_outputs_shape(self):
+        import json as jsonmod
+
+        from reel import build_timeline, load_recipe, write_outputs
+
+        recipe = load_recipe(Path(__file__).resolve().parents[1] / "reels" / "01-kitchen-reel.json")
+        tl = build_timeline(recipe, "a")
+        outdir = Path(self.tmp.name) / "outputs"
+        write_outputs(recipe, tl, outdir)
+        files = sorted(p.name for p in outdir.iterdir())
+        self.assertEqual(files, ["caption_ar.txt", "caption_en.txt", "instagram.txt", "post.json"])
+        ig = (outdir / "instagram.txt").read_text(encoding="utf-8")
+        self.assertTrue(ig.startswith(recipe["caption_ar"].split("\n")[0]))
+        self.assertLessEqual(len(ig.strip()), 2200)
+        post = jsonmod.loads((outdir / "post.json").read_text(encoding="utf-8"))
+        self.assertEqual(post["status"], "draft")
+        self.assertEqual(post["reel"], "reel.mp4")
+        self.assertEqual(post["variant"], "a")
+
+    def test_cli_check_exit_codes(self):
+        import json as jsonmod
+        import subprocess as sp
+        import sys as sysmod
+
+        here = Path(__file__).resolve().parents[1]
+        good = sp.run([sysmod.executable, "reel.py", "reels/01-kitchen-reel.json", "--check"],
+                      cwd=here, capture_output=True, text=True)
+        self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
+
+        broken = jsonmod.loads((here / "reels" / "01-kitchen-reel.json").read_text(encoding="utf-8"))
+        broken["overlays"][0]["ar"] = "1000 cfm"
+        badfile = Path(self.tmp.name) / "bad.json"
+        badfile.write_text(jsonmod.dumps(broken, ensure_ascii=False), encoding="utf-8")
+        bad = sp.run([sysmod.executable, "reel.py", str(badfile), "--check"],
+                     cwd=here, capture_output=True, text=True)
+        self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
+        self.assertIn("invented figure", bad.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

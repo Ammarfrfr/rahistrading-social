@@ -9,6 +9,7 @@ optional — without one the reel builds with the worksite audio alone.
 import argparse
 import html
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -341,6 +342,72 @@ def prep_segments(timeline, workdir, site_db):
     return paths
 
 
+def assemble(timeline, seg_paths, overlays_dir, music, out_mp4):
+    """Concat normalised segments, composite overlays, mix music, loudnorm -> reel.mp4."""
+    overlays_dir = Path(overlays_dir)
+    out_mp4 = Path(out_mp4)
+    work = out_mp4.parent
+    entries = json.loads((overlays_dir / "overlays.json").read_text(encoding="utf-8"))
+
+    concat = work / "concat.txt"
+    concat.write_text("".join(f"file '{str(Path(p).resolve()).replace(chr(39), chr(39) * 2)}'\n"
+                              for p in seg_paths), encoding="utf-8")
+    base = work / "base.mp4"
+    _run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0",
+          "-i", str(concat), "-c", "copy", str(base)], "concat")
+
+    # inputs: 0 = base video, 1..N = overlay PNGs (looped, so they exist in their windows),
+    # N+1 = music when present
+    inputs = ["-i", str(base)]
+    for e in entries:
+        inputs += ["-loop", "1", "-i", str(overlays_dir / e["file"])]
+    music_idx = 1 + len(entries)
+    if music is not None:
+        inputs += ["-stream_loop", "-1", "-i", str(music)]
+
+    # video: chained overlays, each visible only in its window; every branch ends in ";"
+    if entries:
+        graph, prev = "", "[0:v]"
+        for i, e in enumerate(entries):
+            label = "[v]" if i == len(entries) - 1 else f"[v{i}]"
+            end = e["from"] + e["dur"]
+            graph += (f"{prev}[{i + 1}:v]overlay=enable='between(t,{e['from']},{end})'"
+                      f"{label};")
+            prev = label
+    else:
+        graph = "[0:v]null[v];"
+    # audio
+    if music is not None:
+        graph += (f"[0:a][{music_idx}:a]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
+                  "loudnorm=I=-14:TP=-1.5:LRA=11[a]")
+    else:
+        graph += "[0:a]loudnorm=I=-14:TP=-1.5:LRA=11[a]"
+
+    _run(["ffmpeg", "-y", "-v", "error", *inputs,
+          "-filter_complex", graph, "-map", "[v]", "-map", "[a]", "-t", str(timeline["total"]),
+          "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p",
+          "-c:a", "aac", "-b:a", "192k", str(out_mp4)], out_mp4.name)
+    return out_mp4
+
+
+def write_outputs(recipe, timeline, outdir):
+    """caption_ar/caption_en/instagram.txt + local post.json manifest (no scheduler hooks)."""
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    (outdir / "caption_ar.txt").write_text(
+        recipe["caption_ar"].strip() + "\n\n" + " ".join(recipe["hashtags_ar"]) + "\n", encoding="utf-8")
+    (outdir / "caption_en.txt").write_text(
+        recipe["caption_en"].strip() + "\n\n" + " ".join(recipe["hashtags_en"]) + "\n", encoding="utf-8")
+    ig = build_instagram(recipe)
+    (outdir / "instagram.txt").write_text(ig + "\n", encoding="utf-8")
+    variant = timeline["outdir_name"][len(recipe["id"]) + 1:]
+    post = {"id": recipe["id"], "variant": variant, "reel": "reel.mp4", "instagram": ig,
+            "status": "draft",
+            "note": "Post manually in the IG app — pick a day with no carousel (strategy.md)."}
+    (outdir / "post.json").write_text(json.dumps(post, ensure_ascii=False, indent=2) + "\n",
+                                      encoding="utf-8")
+
+
 def build_instagram(recipe):
     """Arabic first, English second, Doha line, deduped hashtags. Same house shape as make_pack."""
     body = recipe["caption_ar"].strip() + DIVIDER + recipe["caption_en"].strip()
@@ -376,7 +443,20 @@ def main(argv=None):
 
     for w in warnings:
         print(f"note: {w}")
-    raise SystemExit("assemble not implemented yet")
+
+    names = [v["name"] for v in recipe["variants"]] if a.variant == "all" else [a.variant]
+    music = HERE / recipe["music"] if recipe.get("music") else None
+    for vn in names:
+        timeline = build_timeline(recipe, vn)
+        outdir = Path(a.out) / timeline["outdir_name"]
+        outdir.mkdir(parents=True, exist_ok=True)
+        render_overlays(recipe, timeline, outdir)
+        work = outdir / "_segments"
+        segs = prep_segments(timeline, work, recipe.get("site_audio_db", -12))
+        assemble(timeline, segs, outdir, music, outdir / "reel.mp4")
+        shutil.rmtree(work, ignore_errors=True)  # intermediates only kept when a step failed
+        write_outputs(recipe, timeline, outdir)
+        print(f"-> {outdir / 'reel.mp4'}  ({timeline['total']}s)")
 
 
 if __name__ == "__main__":
