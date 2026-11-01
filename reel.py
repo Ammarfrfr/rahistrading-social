@@ -272,10 +272,73 @@ def render_overlays(recipe, timeline, outdir):
             page.set_content(card_html(recipe, timeline["endcard"]), wait_until="load")
             page.evaluate("document.fonts.ready")
             page.screenshot(path=str(outdir / "card.png"))
+            timeline["endcard"]["card_png"] = str(outdir / "card.png")
         browser.close()
     (outdir / "overlays.json").write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n",
                                           encoding="utf-8")
     return outdir
+
+
+VIDEO_FILTERS = "fps=30,scale=1080:1920:flags=lanczos,unsharp=5:5:0.6:5:5:0.0,setsar=1"
+ENCODE_V = ["-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p"]
+ENCODE_A = ["-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "128k"]
+
+
+def probe(path):
+    """ffprobe summary: {width, height, fps, dur, has_audio}."""
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", str(path)],
+        capture_output=True, text=True, check=True)
+    data = json.loads(out.stdout)
+    video = next(s for s in data["streams"] if s["codec_type"] == "video")
+    num, _, den = video.get("r_frame_rate", "30/1").partition("/")
+    return {"width": int(video["width"]), "height": int(video["height"]),
+            "fps": float(num) / float(den or 1),
+            "dur": float(data["format"]["duration"]),
+            "has_audio": any(s["codec_type"] == "audio" for s in data["streams"])}
+
+
+def _run(cmd, what):
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError as e:
+        raise SystemExit(f"ffmpeg failed ({what}): {(e.stderr or '')[-400:]}")
+
+
+def prep_segments(timeline, workdir, site_db):
+    """Normalise every segment (and the end card) to identical 1080x1920/30fps/aac specs."""
+    workdir = Path(workdir)
+    workdir.mkdir(parents=True, exist_ok=True)
+    paths = []
+
+    for i, seg in enumerate(timeline["segments"], 1):
+        dest = workdir / f"{i:02d}-{seg['shot']}.mp4"
+        _run(["ffmpeg", "-y", "-v", "error",
+              "-ss", str(seg["start"]), "-t", str(seg["dur"]), "-i", str(seg["source"]),
+              "-vf", VIDEO_FILTERS, "-af", f"volume={site_db}dB",
+              *ENCODE_V, *ENCODE_A, str(dest)], dest.name)
+        paths.append(dest)
+
+    ec = timeline["endcard"]
+    dur = str(ec["dur"])
+    dest = workdir / f"{len(timeline['segments']) + 1:02d}-endcard.mp4"
+    still = ec.get("card_png") if ec["type"] == "card" else ec.get("image")
+    if ec["type"] == "card":
+        if not still or not Path(still).exists():
+            raise SystemExit("card.png not rendered yet — call render_overlays first")
+        pre = ["-vf", "fps=30,setsar=1"]  # single video input, default maps pick png + silence
+    else:
+        graph = ("[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
+                 "crop=1080:1920,boxblur=20:2,setsar=1[bg];"
+                 "[0:v]scale=1080:1920:force_original_aspect_ratio=decrease[fg];"
+                 "[bg][fg]overlay=(W-w)/2:(H-h)/2,fps=30,setsar=1[vo]")
+        pre = ["-filter_complex", graph, "-map", "[vo]", "-map", "1:a"]
+    _run(["ffmpeg", "-y", "-v", "error",
+          "-loop", "1", "-t", dur, "-i", str(still),
+          "-f", "lavfi", "-t", dur, "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+          *pre, "-t", dur, *ENCODE_V, *ENCODE_A, str(dest)], dest.name)
+    paths.append(dest)
+    return paths
 
 
 def build_instagram(recipe):

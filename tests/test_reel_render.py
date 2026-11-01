@@ -82,6 +82,7 @@ class RenderOverlaysTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = render_overlays(self.recipe, self.tl_b, Path(tmp))
             self.assertTrue((out / "card.png").exists())
+            self.assertEqual(self.tl_b["endcard"]["card_png"], str(out / "card.png"))
             self.assertFalse((out / "cta.png").exists())
             entries = json.loads((out / "overlays.json").read_text())
             self.assertEqual(len(entries), 5)
