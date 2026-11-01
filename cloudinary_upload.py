@@ -40,7 +40,7 @@ def sign(params, secret):
     return hashlib.sha1((raw + secret).encode()).hexdigest()
 
 
-def upload(path):
+def upload(path, resource="image"):
     env = load()
     cloud = env.get("CLOUDINARY_CLOUD_NAME")
     api_key, secret = env.get("CLOUDINARY_API_KEY"), env.get("CLOUDINARY_API_SECRET")
@@ -61,9 +61,10 @@ def upload(path):
     else:
         sys.exit("set CLOUDINARY_API_KEY + CLOUDINARY_API_SECRET (or a preset) in .env")
 
-    fields["file"] = "data:image/png;base64," + base64.b64encode(Path(path).read_bytes()).decode()
+    mime = "video/mp4" if resource == "video" else "image/png"
+    fields["file"] = f"data:{mime};base64," + base64.b64encode(Path(path).read_bytes()).decode()
     req = urllib.request.Request(
-        f"https://api.cloudinary.com/v1_1/{cloud}/image/upload",
+        f"https://api.cloudinary.com/v1_1/{cloud}/{resource}/upload",
         data=urllib.parse.urlencode(fields).encode(),
         method="POST",
     )
@@ -116,8 +117,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--id")
     ap.add_argument("--all", action="store_true")
+    ap.add_argument("--video", help="upload one mp4 (reel) and print its public URL")
     a = ap.parse_args()
-    if a.all:
+    if a.video:
+        url, pid = upload(a.video, resource="video")
+        print(url)
+        print(pid)
+    elif a.all:
         q = newest_queue()
         if not q:
             sys.exit("no queue; run make_pack.py first")

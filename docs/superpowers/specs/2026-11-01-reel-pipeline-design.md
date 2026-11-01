@@ -53,6 +53,11 @@ Identifiable workers appear in the proposed hook and work beats — partner chos
 
 ## Non-goals and anti-goals
 
+> **Amendment (2026-11-01, partner request):** reels are now scheduled through Buffer's
+> API as native Reels (video asset + `type: reel`, see `publish_buffer.py`), so
+> "no automatic publishing" below is superseded for reels. Location tags and in-app
+> audio pickers remain manual by Meta's design.
+
 - **No automatic publishing.** Reels post manually in the IG app (location tag is a
   picker, music choice is per-post). Buffer stays for carousels.
 - **No integration into the carousel scheduling machinery.** `make_pack.py`,

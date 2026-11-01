@@ -39,22 +39,30 @@ def utc_z(iso):
     return datetime.fromisoformat(iso).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
-def assets(urls):
+def assets(urls, video=None):
+    if video:
+        return f',\n    assets: [{{ video: {{ url: "{video}" }} }}]'
     if not urls:
         return ""
     body = ", ".join('{ image: { url: "%s" } }' % u for u in urls)
     return f",\n    assets: [{body}]"
 
 
-def meta(service):
-    return ("\n    metadata: { instagram: { type: post, shouldShareToFeed: true } }"
+def meta(service, kind="post"):
+    t = "reel" if kind == "reel" else "post"
+    return (f"\n    metadata: {{ instagram: {{ type: {t}, shouldShareToFeed: true }} }}"
             if service == "instagram" else
-            "\n    metadata: { facebook: { type: post } }")
+            f"\n    metadata: {{ facebook: {{ type: {t} }} }}")
 
 
-def create(channel, text, due, urls, service):
+def is_ready(post):
+    return bool(post.get("video_url") or post.get("image_urls"))
+
+
+def create(channel, text, due, urls=None, service="instagram", video=None, kind="post"):
     q = MUTATION.format(text=json.dumps(text, ensure_ascii=False), channel=channel,
-                        due=utc_z(due), assets=assets(urls), meta=meta(service))
+                        due=utc_z(due), assets=assets(urls or [], video=video),
+                        meta=meta(service, kind))
     res = post(q)
     if "errors" in res:
         return None, res["errors"][0].get("message", "graphql error")
@@ -87,23 +95,26 @@ def main():
     todo = [p for p in queue["posts"] if p.get("status") in ("draft", "failed")]
     print(f"{path.name}: {len(todo)} post(s) to schedule, {len(queue['posts']) - len(todo)} already done\n")
 
-    blocked = [p["id"] for p in todo if not p.get("image_urls")]
+    blocked = [p["id"] for p in todo if not is_ready(p)]
     if blocked:
-        print("NOT READY — these posts have no public image URLs:")
+        print("NOT READY — these posts have no public image or video URLs:")
         for i in blocked:
             print("  -", i)
-        print("\nBuffer has no upload endpoint; host the four PNGs and add `image_urls` to the")
-        print("queue. See docs/automation-setup.md. Nothing was sent.")
+        print("\nBuffer has no upload endpoint; host the PNGs/video and add `image_urls`")
+        print("(or `video_url` for a reel) to the queue. See docs/automation-setup.md. Nothing was sent.")
         if a.live:
             sys.exit(1)
 
     for p in todo:
         ok = True
+        video = p.get("video_url")
+        kind = "reel" if video else "post"
         for service, key in (("instagram", "instagram"), ("facebook", "facebook")):
             if not a.live:
-                print(f"  would schedule {p['due_at'][:16]}  {service:9}  {p['id']}")
+                print(f"  would schedule {p['due_at'][:16]}  {service:9}  {p['id']} ({kind})")
                 continue
-            pid, err = create(channels[service], p[key], p["due_at"], p["image_urls"], service)
+            pid, err = create(channels[service], p[key], p["due_at"], p.get("image_urls"),
+                              service, video=video, kind=kind)
             if err:
                 print(f"  FAILED   {service:9}  {p['id']}: {err}")
                 p["status"] = "failed"

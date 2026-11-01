@@ -53,9 +53,11 @@ image names missing from `./images`.
 
 ## Reel notes (`reel.py`)
 
-- Reels post **manually in the IG app** (the location pin and audio choice are
-  per-post pickers). Buffer stays carousels; a reel's `post.json` is a local note to
-  yourself, not a scheduler input.
+- Reels schedule through **Buffer too**: upload the mp4 with
+  `python3 cloudinary_upload.py --video out/<reel-id>/reel.mp4`, put the returned
+  `video_url` on the queue entry, then `publish_buffer.py --live` schedules it as a
+  native Reel on IG + FB (music is baked in; location tags remain a per-post in-app
+  picker). The location/music pickers are the only manual bits left.
 - **Music:** drop a commercially cleared track into `data/music/` and name it in the
   recipe's `"music"` field. Without one the reel builds on the worksite audio alone.
   @rahissheikhtrading is a business account, so Instagram's licensed library is off

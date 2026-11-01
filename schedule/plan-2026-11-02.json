@@ -14,8 +14,8 @@
       "at": "2026-11-03T19:30:00+03:00",
       "kind": "reel",
       "id": "01-kitchen-reel-b",
-      "state": "ready",
-      "note": "finished-kitchen reel (your pick) — post manually"
+      "state": "scheduled",
+      "note": "scheduled in Buffer as a reel (IG + FB) — no manual posting needed"
     },
     {
       "at": "2026-11-04T12:30:00+03:00",
@@ -28,8 +28,8 @@
       "at": "2026-11-05T19:30:00+03:00",
       "kind": "reel",
       "id": "02-duct-matters-a",
-      "state": "ready",
-      "note": "duct explainer reel — post manually"
+      "state": "scheduled",
+      "note": "scheduled in Buffer as a reel (IG + FB) — no manual posting needed"
     },
     {
       "at": "2026-11-06T12:30:00+03:00",
