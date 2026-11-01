@@ -7,8 +7,8 @@
       "at": "2026-11-02T12:30:00+03:00",
       "kind": "carousel",
       "id": "04-stainless-vs-gi",
-      "state": "ready",
-      "note": "rendered + captioned — upload slides and schedule in Buffer"
+      "state": "scheduled",
+      "note": "scheduled in Buffer (IG + FB) for Mon 12:30"
     },
     {
       "at": "2026-11-03T19:30:00+03:00",
@@ -21,8 +21,8 @@
       "at": "2026-11-04T12:30:00+03:00",
       "kind": "carousel",
       "id": "05-five-warning-signs",
-      "state": "ready",
-      "note": "rendered + captioned — upload slides and schedule in Buffer"
+      "state": "scheduled",
+      "note": "scheduled in Buffer (IG + FB) for Wed 12:30"
     },
     {
       "at": "2026-11-05T19:30:00+03:00",
@@ -40,6 +40,9 @@
     }
   ],
   "held_back": [
-    { "id": "07-plan-to-installation", "note": "rendered, holds for next week — this week already has three carousels" }
+    {
+      "id": "07-plan-to-installation",
+      "note": "rendered, holds for next week — this week already has three carousels"
+    }
   ]
 }
