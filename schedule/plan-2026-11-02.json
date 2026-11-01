@@ -1,0 +1,45 @@
+{
+  "week": "2026-11-02",
+  "timezone": "Asia/Qatar",
+  "note": "Carousels go out through Buffer; reels post manually in the IG app (music + location are per-post pickers). Never two posts on one day.",
+  "entries": [
+    {
+      "at": "2026-11-02T12:30:00+03:00",
+      "kind": "carousel",
+      "id": "04-stainless-vs-gi",
+      "state": "ready",
+      "note": "rendered + captioned — upload slides and schedule in Buffer"
+    },
+    {
+      "at": "2026-11-03T19:30:00+03:00",
+      "kind": "reel",
+      "id": "01-kitchen-reel-b",
+      "state": "ready",
+      "note": "finished-kitchen reel (your pick) — post manually"
+    },
+    {
+      "at": "2026-11-04T12:30:00+03:00",
+      "kind": "carousel",
+      "id": "05-five-warning-signs",
+      "state": "ready",
+      "note": "rendered + captioned — upload slides and schedule in Buffer"
+    },
+    {
+      "at": "2026-11-05T19:30:00+03:00",
+      "kind": "reel",
+      "id": "02-duct-matters-a",
+      "state": "ready",
+      "note": "duct explainer reel — post manually"
+    },
+    {
+      "at": "2026-11-06T12:30:00+03:00",
+      "kind": "carousel",
+      "id": "13-tier-list-cover",
+      "state": "scheduled",
+      "note": "ranked cover + A B C F S pages — scheduled in Buffer (IG + FB), replaces 12"
+    }
+  ],
+  "held_back": [
+    { "id": "07-plan-to-installation", "note": "rendered, holds for next week — this week already has three carousels" }
+  ]
+}

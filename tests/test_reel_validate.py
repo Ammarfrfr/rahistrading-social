@@ -51,6 +51,11 @@ class ValidateTests(unittest.TestCase):
         self.assertFalse(any("no music track" in w for w in warnings), warnings)
         self.assertIn("Kevin MacLeod", build_instagram(recipe))
 
+    def test_every_recipe_in_repo_validates(self):
+        for path in sorted((HERE / "reels").glob("*.json")):
+            errors, _warnings = validate_recipe(load_recipe(path), HERE)
+            self.assertEqual(errors, [], path.name)
+
     def test_build_instagram_includes_music_credit(self):
         r = minimal(music_credit='Music: "X" by Y — CC BY 4.0')
         ig = build_instagram(r)

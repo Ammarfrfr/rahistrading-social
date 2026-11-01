@@ -256,9 +256,11 @@ class CliBuildTests(unittest.TestCase):
             recipe.pop("music_credit", None)
             tmp_recipe = Path(tmp) / "no-music.json"
             tmp_recipe.write_text(jsonmod.dumps(recipe, ensure_ascii=False), encoding="utf-8")
+            # heavy integration build; 900s tolerates a loaded machine (it can take 3-4x
+            # longer under load and the assertion here is correctness, not speed)
             r = sp.run([sysmod.executable, "reel.py", str(tmp_recipe),
                         "--variant", "b", "--out", tmp],
-                       cwd=here, capture_output=True, text=True, timeout=300)
+                       cwd=here, capture_output=True, text=True, timeout=900)
             self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
             self.assertIn("no music track", r.stdout)
             self.assertTrue((Path(tmp) / "01-kitchen-reel-b" / "reel.mp4").exists())

@@ -55,6 +55,11 @@ def check_carousel(data, fname):
             if not s.get("headline"):
                 errors.append(f"{p}: hook missing headline")
 
+        elif s.get("type") == "tiercover":
+            if not s.get("title"):
+                errors.append(f"{p}: tiercover missing title")
+            check_text(p, "title", s.get("title"), 70, errors, warnings)
+
         elif s.get("type") == "tier":
             if s.get("tier") not in ("S", "A", "B", "C", "D", "E", "F"):
                 errors.append(f"{p}: bad tier {s.get('tier')!r}")

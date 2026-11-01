@@ -1,0 +1,55 @@
+{
+  "id": "02-duct-matters",
+  "music": "data/music/the-complex.mp3",
+  "music_credit": "Music: \"The Complex\" by Kevin MacLeod (incompetech.com) — CC BY 4.0",
+  "site_audio_db": -12,
+  "sources": {
+    "kitchen": "data/WhatsApp Video 2026-10-26 at 19.08.47.mp4",
+    "site": "data/WhatsApp Video 2026-10-27 at 23.09.47.mp4"
+  },
+  "shots": {
+    "hook_clean": { "source": "kitchen", "start": 11.0, "end": 14.0 },
+    "duct_in": { "source": "site", "start": 8.0, "end": 13.0 },
+    "duct_run": { "source": "site", "start": 13.0, "end": 19.0 },
+    "fan_a": { "source": "kitchen", "start": 14.5, "end": 16.5 },
+    "fan_b": { "source": "kitchen", "start": 8.5, "end": 12.5 },
+    "pay_a": { "source": "kitchen", "start": 17.5, "end": 21.5 },
+    "pay_b": { "source": "kitchen", "start": 0.5, "end": 3.5 }
+  },
+  "beats": [
+    { "shot": "duct_in" },
+    { "shot": "duct_run" },
+    { "shot": "fan_a" },
+    { "shot": "fan_b" },
+    { "shot": "pay_a" },
+    { "shot": "pay_b" }
+  ],
+  "variants": [
+    {
+      "name": "a",
+      "hook": "hook_clean",
+      "endcard": { "type": "card" }
+    }
+  ],
+  "endcard": {
+    "ar": "مطبخك يطلع دخان؟ اسألني في التعليقات 👇",
+    "en": "Smoke escaping? Ask below.",
+    "dur": 5.0
+  },
+  "overlays": [
+    { "id": "hook", "ar": "الشفاط يسحب. المجرى يقرر.", "en": "The hood pulls. The duct decides.", "from": 0.0, "dur": 3.0 },
+    { "id": "run", "ar": "مسار قصير ومستقيم", "en": "Short, straight runs clear better", "from": 3.0, "dur": 5.0 },
+    { "id": "bend", "ar": "كل كوع يضيف مقاومة", "en": "Every bend adds resistance", "from": 8.0, "dur": 6.0 },
+    { "id": "fan", "ar": "المروحة على مقاس المسار", "en": "Size the fan to the run", "from": 14.0, "dur": 6.0 },
+    { "id": "result", "ar": "مطبخ يتنفس", "en": "A kitchen that breathes", "from": 20.0, "dur": 7.0 }
+  ],
+  "caption_en": "The hood gets all the attention. The duct decides whether it works.\n\nA short, straight run clears a kitchen. Every bend, every metre of extra pipe, every squeeze past a beam adds resistance the fan has to fight. When the duct is wrong, a bigger hood does not save it — and a bigger fan just makes more noise.\n\nWe plan the route before anything is ordered: hood, duct and fan as one system, sized together.\n\nSend us your layout and we will check the run.\n\nCall +974 7713 4533 or message @rahissheikhtrading",
+  "caption_ar": "الشفاط ياخذ كل الاهتمام. لكن المجرى هو اللي يحدد إذا كان يشتغل.\n\nمسار قصير ومستقيم ينظف المطبخ. كل كوع، وكل متر زيادة، وكل انحناءة حول جسر — يضيف مقاومة على المروحة. لو المجرى غلط، شفاط أكبر ما ينقذ، ومروحة أكبر بس تزيد الصوت.\n\nنخطط المسار قبل ما نطلب أي شي: الشفاط والمجرى والمروحة كنظام واحد، بمقاس واحد.\n\nأرسل لنا مخططك ونفحص المسار.\n\nاتصل +974 7713 4533 أو راسل @rahissheikhtrading",
+  "hashtags_en": [
+    "#RahisSheikhTrading", "#Ductwork", "#KitchenExhaust", "#KitchenVentilation",
+    "#CommercialKitchen", "#RestaurantKitchen", "#Doha", "#Qatar", "#ExhaustSystem", "#HVACDesign"
+  ],
+  "hashtags_ar": [
+    "#تهوية_المطابخ", "#مجرى_الهواء", "#شفاطات_مطابخ", "#مطاعم_قطر", "#قطر", "#دوحة"
+  ]
+}

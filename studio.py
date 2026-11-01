@@ -32,6 +32,37 @@ def write_queue(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def collect_reels(root=HERE):
+    """Reel builds sitting in out/ (post.json with a 'reel' key + the mp4 present)."""
+    reels = []
+    for pj in sorted(Path(root, "out").glob("*/post.json")):
+        d = pj.parent
+        if not (d / "reel.mp4").exists():
+            continue
+        p = json.loads(pj.read_text(encoding="utf-8"))
+        if "reel" not in p:
+            continue
+        reels.append({"dir": d.name, "id": p.get("id", d.name), "variant": p.get("variant"),
+                      "status": p.get("status", "draft"), "instagram": p.get("instagram", ""),
+                      "video": f"out/{d.name}/reel.mp4"})
+    return reels
+
+
+def latest_week_plan(root=HERE):
+    """Newest schedule/plan-YYYY-MM-DD.json, or None (old plan-*.json lists are ignored)."""
+    files = sorted(Path(root, "schedule").glob("plan-[0-9]*.json"))
+    if not files:
+        return None
+    return json.loads(files[-1].read_text(encoding="utf-8"))
+
+
+def has_cloudinary(env):
+    """Preset upload or signed API credentials — either works for cloudinary_upload.py."""
+    return bool(env.get("CLOUDINARY_CLOUD_NAME")
+                and (env.get("CLOUDINARY_UPLOAD_PRESET")
+                     or (env.get("CLOUDINARY_API_KEY") and env.get("CLOUDINARY_API_SECRET"))))
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -57,14 +88,17 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {
                 "week": q["week"],
                 "buffer": bool(env.get("BUFFER_API_KEY")),
-                "cloudinary": bool(env.get("CLOUDINARY_CLOUD_NAME") and env.get("CLOUDINARY_UPLOAD_PRESET")),
+                "cloudinary": has_cloudinary(env),
                 "posts": q["posts"],
+                "reels": collect_reels(),
+                "plan": latest_week_plan(),
             })
         elif self.path.startswith("/out/"):
             p = (HERE / self.path.lstrip("/")).resolve()
             if HERE not in p.parents or not p.exists():
                 return self._send(404, {"error": "not found"})
-            self._send(200, p.read_bytes(), "image/png")
+            ctype = "video/mp4" if p.suffix == ".mp4" else "image/png"
+            self._send(200, p.read_bytes(), ctype)
         else:
             self._send(404, {"error": "not found"})
 

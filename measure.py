@@ -31,6 +31,8 @@ def main(paths):
                     pages.append(R.info(sl, i, R.load_img(sl.get("image"), "images"), total))
                 elif k == "tier":
                     pages.append(R.tier(sl, i, total))
+                elif k == "tiercover":
+                    pages.append(R.tiercover(sl, total))
                 else:
                     pages.append(R.contact(sl, total))
             print(f"\n{Path(path).name}")

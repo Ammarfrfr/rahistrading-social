@@ -72,8 +72,8 @@ def validate(c):
     s = c.get("slides")
     if not isinstance(s, list) or len(s) < 4:
         err("slides need at least 4 pages: hook, ... , contact")
-    if s[0].get("type") != "hook" or s[-1].get("type") != "contact":
-        err("slides must start with hook and end with contact")
+    if s[0].get("type") not in ("hook", "tiercover") or s[-1].get("type") != "contact":
+        err("slides must start with hook (or tiercover) and end with contact")
     for k in ("caption_en", "caption_ar", "hashtags_en", "hashtags_ar"):
         if not c.get(k):
             err(f"missing '{k}'")
@@ -81,8 +81,11 @@ def validate(c):
         if not all(h.startswith("#") and " " not in h for h in c[k]):
             err(f"every item in {k} must start with # and contain no spaces")
     h = s[0]
-    for k in ("kicker", "headline", "subline"):
-        check(h, k, "slide 1", required=(k != "kicker"))
+    if h.get("type") == "tiercover":
+        check(h, "title", "slide 1", required=True)
+    else:
+        for k in ("kicker", "headline", "subline"):
+            check(h, k, "slide 1", required=(k != "kicker"))
     for n, sl in enumerate(s[1:-1], 2):
         w = f"slide {n}"
         if sl.get("type") == "tier":
@@ -221,6 +224,24 @@ def tier(s, n, total=4):
     return root(PAPER, [header(n, False, total), body, foot], style=DOT_GRID)
 
 
+def tiercover(s, total=7):
+    """Meme-style ranking cover: title over an empty S..F tier table (no third-party art)."""
+    title = esc(s["title"])
+    rows = "".join(
+        f'<div style="display:flex;align-items:stretch;height:104px;margin-bottom:8px">'
+        f'<div style="width:120px;flex:none;background:{TIER_COLORS[k]};display:flex;align-items:center;'
+        f'justify-content:center;font-size:54px;font-weight:900;color:{INK}">{k}</div>'
+        f'<div style="flex:1;background:#1B1B1D;border-radius:2px"></div></div>'
+        for k in "SABCDEF")
+    body = (f'<div style="width:100%"><h1 style="margin:0 0 30px;font-size:68px;line-height:1.06;'
+            f'font-weight:900;color:#fff;text-align:center">{title}</h1>{rows}</div>')
+    foot = ('<div style="display:flex;justify-content:space-between;align-items:center;'
+            'border-top:2px solid #4A4B4D;padding-top:24px;font-size:26px;color:#D9D9D9">'
+            f'<div style="font-weight:800;letter-spacing:4px;color:#fff">{BRAND}</div>'
+            '<div style="font-weight:700;color:#fff">Swipe \u2192</div></div>')
+    return root("#0E0E0F", [body, foot])
+
+
 def contact(s, total=4):
     head = s.get("headline") or "Planning or upgrading your kitchen exhaust?"
     sub = s.get("subline") or "Talk to the team at Rahis Sheikh Trading."
@@ -265,6 +286,8 @@ def main():
             pages.append(info(sl, i, load_img(sl.get("image"), a.images), total))
         elif kind == "tier":
             pages.append(tier(sl, i, total))
+        elif kind == "tiercover":
+            pages.append(tiercover(sl, total))
         elif kind == "contact":
             pages.append(contact(sl, total))
         else:

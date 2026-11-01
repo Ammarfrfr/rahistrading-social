@@ -43,6 +43,24 @@
             padding:5px 9px; border-radius:999px; background:#F1EFEB; color:var(--soft) }
   .status.scheduled { background:#EAF3EC; color:#28623A }
   .status.reviewed { background:#EEF2F8; color:#2C4A78 }
+  .status.ready { background:#FDF3E3; color:#8A5A15 }
+  .plan { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px 22px;
+          margin-bottom:26px }
+  .plan h2 { margin:0; font-size:18px; letter-spacing:-.2px }
+  .plan-note { color:var(--soft); font-size:12.5px; margin-top:4px }
+  .plan-rows { margin-top:14px; border-top:1px solid var(--line) }
+  .plan-row { display:grid; grid-template-columns:170px 1fr 210px 96px; gap:16px;
+              align-items:center; padding:12px 0; border-bottom:1px solid var(--line) }
+  .plan-row:last-child { border-bottom:0 }
+  .plan-when { font-size:13px; font-weight:800; color:var(--red) }
+  .plan-id { font-weight:700; font-size:14px }
+  .kind { font-size:10px; font-weight:800; letter-spacing:1px; text-transform:uppercase;
+          color:var(--soft); border:1px solid var(--line); border-radius:999px;
+          padding:3px 8px; margin-left:8px }
+  .plan-sub { color:var(--soft); font-size:12.5px; margin-top:3px }
+  .plan-media img, .plan-media video { width:100%; border-radius:6px; display:block;
+          border:1px solid var(--line); background:#000 }
+  .held { color:var(--soft); font-size:12.5px; margin-top:12px }
   #modal { position:fixed; inset:0; background:rgba(20,20,20,.86); display:none;
            align-items:center; justify-content:center; padding:30px; z-index:9 }
   #modal img { max-width:100%; max-height:100%; border-radius:6px }
@@ -79,12 +97,49 @@ function pill(el, ok, name) {
 
 async function load() {
   state = await (await fetch('/api/state')).json();
+  const reelCount = (state.reels || []).length;
+  const wk = (state.plan && state.plan.week) ? state.plan.week : state.week;
   document.getElementById('week').textContent =
-    state.week + ' · ' + state.posts.length + ' posts · Instagram + Facebook, bilingual';
+    'Week of ' + wk + ' · ' + state.posts.length + ' carousel post(s) queued · ' + reelCount +
+    ' reel(s) ready · Instagram + Facebook, bilingual';
   pill(document.getElementById('buffer'), state.buffer, 'Buffer');
   pill(document.getElementById('cloud'), state.cloudinary, 'Cloudinary');
   list.innerHTML = '';
+  if (state.plan) list.appendChild(planBlock(state.plan, state.reels || []));
   state.posts.forEach(p => list.appendChild(card(p)));
+}
+
+function planBlock(plan, reels) {
+  const byDir = Object.fromEntries(reels.map(r => [r.dir, r]));
+  const el = document.createElement('section');
+  el.className = 'plan';
+  const rows = (plan.entries || []).map(e => {
+    const r = e.kind === 'reel' ? byDir[e.id] : null;
+    const media = e.kind === 'reel'
+      ? (r ? `<video src="/${r.video}" controls muted loop playsinline preload="metadata"></video>`
+           : '')
+      : `<img src="/out/${e.id}/slide1.png" alt="">`;
+    return `<div class="plan-row">
+      <div class="plan-when">${fmt(e.at)}</div>
+      <div>
+        <div class="plan-id">${esc(e.id)}<span class="kind">${esc(e.kind)}</span></div>
+        <div class="plan-sub">${esc(e.note || '')}</div>
+      </div>
+      <div class="plan-media">${media}</div>
+      <div><span class="status ${esc(e.state || '')}">${esc(e.state || '')}</span></div>
+    </div>`;
+  }).join('');
+  const held = (plan.held_back || []).map(h => `${esc(h.id)} — ${esc(h.note || '')}`).join(' · ');
+  el.innerHTML = `
+    <h2>This week — what's going out</h2>
+    <div class="plan-note">${esc(plan.note || '')}</div>
+    <div class="plan-rows">${rows}</div>
+    ${held ? `<div class="held">Held back: ${held}</div>` : ''}`;
+  el.querySelectorAll('.plan-media img').forEach(img => img.onclick = () => {
+    document.querySelector('#modal img').src = img.src;
+    document.getElementById('modal').classList.add('show');
+  });
+  return el;
 }
 
 function card(p) {

@@ -30,8 +30,8 @@ except ImportError:
     SSL_CTX = ssl.create_default_context()
 
 
-def newest_queue():
-    files = sorted((HERE / "schedule").glob("week-*.json"), key=lambda p: p.stat().st_mtime)
+def newest_queue(root=HERE):
+    files = sorted(Path(root, "schedule").glob("week-*.json"), key=lambda p: p.stat().st_mtime)
     return files[-1] if files else None
 
 
@@ -75,9 +75,10 @@ def upload(path):
     return payload["secure_url"], payload["public_id"]
 
 
-def attach(carousel_id, urls, pids=None):
-    post_file = HERE / "out" / carousel_id / "post.json"
-    q = newest_queue()
+def attach(carousel_id, urls, pids=None, root=HERE):
+    root = Path(root)
+    post_file = root / "out" / carousel_id / "post.json"
+    q = newest_queue(root)
     if post_file.exists():
         p = json.loads(post_file.read_text(encoding="utf-8"))
         p["image_urls"] = urls
@@ -91,8 +92,6 @@ def attach(carousel_id, urls, pids=None):
                 p["image_urls"] = urls
                 if pids:
                     p["image_public_ids"] = pids
-        if pids:
-            p["image_public_ids"] = pids
         q.write_text(json.dumps(queue, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return q
 
