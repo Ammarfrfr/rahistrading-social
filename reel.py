@@ -408,12 +408,15 @@ def assemble(timeline, seg_paths, overlays_dir, music, out_mp4):
             prev = label
     else:
         graph = "[0:v]null[v];"
-    # audio
+    # audio: loudnorm then a pure ceiling limiter. AAC encoding overshoots the sample
+    # ceiling by up to ~1.8 dB on real music, so a -4 dBFS ceiling lands the encoded
+    # file safely under the -0.5 dB contract (0.631 linear = -4 dBFS).
+    LIMIT = "alimiter=limit=0.631:level=0"
     if music is not None:
         graph += (f"[0:a][{music_idx}:a]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
-                  "loudnorm=I=-14:TP=-1.5:LRA=11[a]")
+                  f"loudnorm=I=-14:TP=-1.5:LRA=11,{LIMIT}[a]")
     else:
-        graph += "[0:a]loudnorm=I=-14:TP=-1.5:LRA=11[a]"
+        graph += f"[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,{LIMIT}[a]"
 
     _run(["ffmpeg", "-y", "-v", "error", *inputs,
           "-filter_complex", graph, "-map", "[v]", "-map", "[a]", "-t", str(timeline["total"]),

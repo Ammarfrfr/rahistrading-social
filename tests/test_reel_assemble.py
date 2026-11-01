@@ -133,6 +133,12 @@ class AssembleTests(unittest.TestCase):
              "-i", f"sine=frequency=220:duration={AssembleTests.TOTAL}",
              "-ac", "2", "-b:a", "128k", str(cls.music)],
             check=True)
+        cls.hot_music = d / "hot-music.mp3"
+        subprocess.run(
+            ["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+             "-i", f"sine=frequency=220:duration={AssembleTests.TOTAL}",
+             "-af", "volume=12dB", "-ac", "2", "-b:a", "128k", str(cls.hot_music)],
+            check=True)
         cls.timeline = {
             "segments": [{"shot": f"s{i}", "source": cls.clip, "start": 0.2, "dur": cls.SEG_DUR}
                          for i in range(1, 4)],
@@ -142,6 +148,7 @@ class AssembleTests(unittest.TestCase):
             "outdir_name": "99-asm-a",
         }
         segs = prep_segments(cls.timeline, d / "segs", -12)
+        cls._segs = segs
         cls.ovdir = render_overlays({}, cls.timeline, d / "ov")
 
         # a SystemExit from ffmpeg inside setUpClass would abort the whole runner;
@@ -181,6 +188,14 @@ class AssembleTests(unittest.TestCase):
 
     def test_no_clipping(self):
         self.assertLessEqual(max_volume(self.out_with_music), -0.5)
+
+    def test_no_clipping_with_hot_music(self):
+        """A hot master (AAC overshoot) must still be capped at -0.5 dB sample peak."""
+        from reel import assemble
+
+        out = Path(self.tmp.name) / "hot.mp4"
+        assemble(self.timeline, self._segs, self.ovdir, self.hot_music, out)
+        self.assertLessEqual(max_volume(out), -0.5, f"hot music peak {max_volume(out)} dB")
 
     def test_no_intermediates_beside_output(self):
         parent = self.out_with_music.parent

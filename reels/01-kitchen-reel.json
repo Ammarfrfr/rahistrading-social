@@ -1,7 +1,7 @@
 {
   "id": "01-kitchen-reel",
-  "music": "data/music/shiny-tech.mp3",
-  "music_credit": "Music: \"Shiny Tech\" by Kevin MacLeod (incompetech.com) — CC BY 4.0",
+  "music": "data/music/the-complex.mp3",
+  "music_credit": "Music: \"The Complex\" by Kevin MacLeod (incompetech.com) — CC BY 4.0",
   "site_audio_db": -12,
   "sources": {
     "kitchen": "data/WhatsApp Video 2026-10-26 at 19.08.47.mp4",

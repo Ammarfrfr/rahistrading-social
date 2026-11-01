@@ -62,7 +62,7 @@ image names missing from `./images`.
   limits — use Meta Sound Collection or Pixabay, not in-app trending songs. If the
   track's licence needs attribution (CC BY), put the credit in `"music_credit"` and
   it is appended to every generated caption automatically (current track:
-  Kevin MacLeod's "Shiny Tech", CC BY 4.0 — see `data/music/LICENSE.txt`).
+  Kevin MacLeod's "The Complex", CC BY 4.0 — see `data/music/LICENSE.txt`).
 - Sources are 480px WhatsApp files: upscale softness is accepted, so shots stay
   tight. Overlay copy and shot timings live in `reels/*.json` — re-run `--check`
   after any edit (it also blocks invented figures, same as `check.py`).
