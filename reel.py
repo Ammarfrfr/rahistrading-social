@@ -158,6 +158,37 @@ def validate_recipe(recipe, here):
     return errors, warnings
 
 
+def build_timeline(recipe, variant_name):
+    """Ordered segments + overlay windows + end-card spec for one variant."""
+    variant = next((v for v in recipe.get("variants", []) if v.get("name") == variant_name), None)
+    if variant is None:
+        raise SystemExit(f"unknown variant {variant_name!r}")
+
+    shots = recipe["shots"]
+
+    def seg(shot_name):
+        s = shots[shot_name]
+        return {"shot": shot_name, "source": Path(recipe["sources"][s["source"]]),
+                "start": float(s["start"]), "dur": float(s["end"] - s["start"])}
+
+    segments = [seg(variant["hook"])] + [seg(b["shot"]) for b in recipe.get("beats", [])]
+
+    endcard_cfg = variant["endcard"]
+    endcard = {"type": endcard_cfg["type"],
+               "image": Path(endcard_cfg["image"]) if endcard_cfg.get("image") else None,
+               "dur": float(recipe["endcard"]["dur"])}
+
+    total = sum(s["dur"] for s in segments) + endcard["dur"]
+
+    overlays = [dict(o) for o in recipe.get("overlays", [])]
+    if endcard["type"] == "image":
+        overlays.append({"id": "cta", "ar": recipe["endcard"]["ar"], "en": recipe["endcard"]["en"],
+                         "from": total - endcard["dur"], "dur": endcard["dur"]})
+
+    return {"segments": segments, "overlays": overlays, "endcard": endcard,
+            "total": total, "outdir_name": f"{recipe['id']}-{variant_name}"}
+
+
 def build_instagram(recipe):
     """Arabic first, English second, Doha line, deduped hashtags. Same house shape as make_pack."""
     body = recipe["caption_ar"].strip() + DIVIDER + recipe["caption_en"].strip()
