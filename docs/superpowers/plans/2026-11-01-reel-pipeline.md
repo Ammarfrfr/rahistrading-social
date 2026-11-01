@@ -73,7 +73,7 @@ Shots (source window, seconds — implementer may nudge ±0.5s during Task 6 vis
 
 Timeline (in order): `hook` beat (3.0) → `site_in` (5.0) → `work` (6.0) → `detail` (3.0) → `pay_a` (4.0) → `pay_b` (3.5) → `pay_c` (2.5) → **end card (5.0)** = **32.0s**. The hook shot comes from `variants[].hook`; beats 2–7 are shared.
 
-Overlays (absolute windows on the final timeline): `hook` 0–3, `before` 3–8, `work` 8–14, `detail` 14–17, `payoff` 17–27. Rule (not recipe data): if `endcard.type == "image"`, append a `cta` overlay window 27–32 rendered over the photo; if `"card"`, the card PNG already has the CTA baked in.
+Overlays in the recipe (absolute windows on the final timeline): `hook` 0–3, `before` 3–8, `work` 8–14, `detail` 14–17, `payoff` 17–27 — 5 total. Rule (not recipe data): if `endcard.type == "image"`, append a `cta` overlay window 27–32 rendered over the photo; if `"card"`, the card PNG already has the CTA baked in.
 
 **Overlay copy** (Arabic big 96px / English small 44px under a red `#AF1A1F` bar; text block left/right 64px, bottom 220px, `dir="rtl"`):
 
@@ -84,7 +84,7 @@ Overlays (absolute windows on the final timeline): `hook` 0–3, `before` 3–8,
 | `work` | التركيب | On site |
 | `detail` | فلاتر الدهون والشفاط | Hood and grease filters |
 | `payoff` | المطبخ جاهز للتشغيل | Ready to cook |
-| `cta` | مطبخك يحتاج شفاطًا أو تهوية؟ اسألني في التعليقات 👇 | Questions about your kitchen's airflow? Ask below. |
+| `cta` (auto — lives in `endcard.ar/en`, window 27–32, image variant only) | مطبخك يحتاج شفاطًا أو تهوية؟ اسألني في التعليقات 👇 | Questions about your kitchen's airflow? Ask below. |
 
 **End card:** `card` (HTML, 1080×1920, `#1E1F21` ink background, dot-grid, brand header `RAHIS SHEIKH TRADING`, cta copy above, handle `@rahissheikhtrading` + `📍 Doha, Qatar` in an LTR span) | `image` (the fan photo, contain-centred on a boxblurred copy of itself, with the `cta` overlay window on top).
 
@@ -155,7 +155,7 @@ Run `git rev-parse --git-dir`; if it fails: `git init && git add -A && git commi
 Run: `python3 -m unittest discover -s tests -v`
 Expected: FAIL/ERROR — `ImportError: cannot import name 'load_recipe'` (module doesn't exist).
 
-- [ ] **Step 4: Write `reels/01-kitchen-reel.json`** with the exact values pinned above (sources, 8 shots, 7 timeline beats + endcard spec, 6 overlays, 2 variants, captions, hashtags, `music: null`, `site_audio_db: -12`), and create the empty music drop zone: `mkdir -p data/music`.
+- [ ] **Step 4: Write `reels/01-kitchen-reel.json`** with the exact values pinned above (sources, 8 shots, 6 shared beats + endcard spec, 5 overlays (the cta window is auto-built from the endcard copy), 2 variants, captions, hashtags, `music: null`, `site_audio_db: -12`), and create the empty music drop zone: `mkdir -p data/music`.
 
 - [ ] **Step 5: Implement `load_recipe`, `validate_recipe`, `build_instagram` + CLI `--check` in `reel.py`** — house style: flat functions, `err()`/`sys.exit` like `render.py`, `from check import FORBIDDEN`, `from make_pack import DIVIDER, IG_LIMIT`. Validation errors are collected (list), not raised one at a time, so `--check` prints them all.
 
@@ -185,11 +185,11 @@ Run: `python3 reel.py reels/01-kitchen-reel.json --check` → `[PASS] ... 0 erro
       "outdir_name": str,      # "01-kitchen-reel-a" / "-b"
     }
     ```
-  - Segment order: hook segment first (shot from `variant["hook"]`), then the 7 shared beats in recipe order, **endcard is not a segment** (Task 4/5 build it), `total` = sum of segment durs + `endcard.dur`.
-  - Overlays: recipe overlays + automatic `cta` window `from: total-5, dur: 5` **only when** `endcard.type == "image"`.
+  - Segment order: hook segment first (shot from `variant["hook"]`), then the 6 shared beats in recipe order, **endcard is not a segment** (Task 4/5 build it), `total` = sum of segment durs + `endcard.dur`.
+  - Overlays: recipe overlays + automatic `cta` overlay — copy from `endcard.ar/en` — with `from: total-5, dur: 5`, **only when** `endcard.type == "image"`.
   - Raises `SystemExit("unknown variant ...")` for bad names.
 
-- [ ] **Step 1: Write failing tests** (`tests/test_reel_timeline.py`): `test_total_is_32` (±0.01, both variants); `test_variant_a_hook_shot` (first segment shot == `hook_face`, source == kitchen file); `test_variant_b_hook_shot` (first == `hook_clean`); `test_shared_beats_identical` (segments[1:] equal for a and b); `test_cta_overlay_only_for_image_variant` (a has 7 overlays ending `from 27, dur 5`; b has 6); `test_outdir_names` (`01-kitchen-reel-a`/`-b`); `test_unknown_variant_raises`.
+- [ ] **Step 1: Write failing tests** (`tests/test_reel_timeline.py`): `test_total_is_32` (±0.01, both variants); `test_variant_a_hook_shot` (first segment shot == `hook_face`, source == kitchen file); `test_variant_b_hook_shot` (first == `hook_clean`); `test_shared_beats_identical` (segments[1:] equal for a and b); `test_cta_overlay_only_for_image_variant` (a has 6 overlays — the 5 recipe ones plus cta `from 27, dur 5`; b has 5); `test_outdir_names` (`01-kitchen-reel-a`/`-b`); `test_unknown_variant_raises`.
 - [ ] **Step 2: Run, confirm fail** — `python3 -m unittest discover -s tests -v` → `ImportError: build_timeline`.
 - [ ] **Step 3: Implement `build_timeline`** in `reel.py`.
 - [ ] **Step 4: Run, confirm pass.**
@@ -210,7 +210,7 @@ Run: `python3 reel.py reels/01-kitchen-reel.json --check` → `[PASS] ... 0 erro
 
 - [ ] **Step 1: Write failing tests** (`tests/test_reel_render.py`):
   - HTML unit tests (no browser): `test_font_link_includes_arabic` (`IBM+Plex+Sans+Arabic` in `overlay_html(...)`); `test_rtl_root` (`dir="rtl"`); `test_ltr_handle_span` (card html: `dir="ltr"` around the handle/📍 line); `test_arabic_text_escaped_intact` (the Arabic string appears verbatim, `"`/`&` escaped); `test_scrim_present` (`linear-gradient`).
-  - Integration: `test_render_writes_pngs` — build timeline for variant `a`, call `render_overlays` into a `tempfile.TemporaryDirectory()`, assert 7 `.png` files exist, each `> 5000` bytes, plus `overlays.json` with 7 entries; for variant `b`, assert `card.png` exists and **no** 8th cta file.
+  - Integration: `test_render_writes_pngs` — build timeline for variant `a`, call `render_overlays` into a `tempfile.TemporaryDirectory()`, assert 6 `.png` files exist, each `> 5000` bytes, plus `overlays.json` with 6 entries; for variant `b`, assert `card.png` exists, 5 overlay PNGs, and **no** cta file.
 - [ ] **Step 2: Run, confirm fail.**
 - [ ] **Step 3: Implement** `overlay_html`, `card_html`, `render_overlays`.
 - [ ] **Step 4: Run, confirm pass** + one visual spot check: `open out/... ` or view `hook.png` to confirm Arabic is shaped (not boxes), red bar + scrim present.
