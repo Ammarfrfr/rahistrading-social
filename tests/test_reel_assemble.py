@@ -151,6 +151,7 @@ class AssembleTests(unittest.TestCase):
         self.assertEqual((p["width"], p["height"]), (1080, 1920))
         self.assertAlmostEqual(p["fps"], 30.0, delta=0.01)
         self.assertTrue(p["has_audio"])
+        self.assertEqual(p["rate"], 48000, "output must stay at 48kHz for IG (loudnorm drifts to 96k)")
         self.assertAlmostEqual(p["dur"], self.TOTAL, delta=0.2)
 
     def test_assemble_music_absent(self):
@@ -161,6 +162,11 @@ class AssembleTests(unittest.TestCase):
 
     def test_no_clipping(self):
         self.assertLessEqual(max_volume(self.out_with_music), -0.5)
+
+    def test_no_intermediates_beside_output(self):
+        parent = self.out_with_music.parent
+        for name in ("base.mp4", "concat.txt"):
+            self.assertFalse((parent / name).exists(), f"{name} leaked next to the reel")
 
     def test_write_outputs_shape(self):
         import json as jsonmod

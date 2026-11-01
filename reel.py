@@ -296,7 +296,9 @@ def probe(path):
     return {"width": int(video["width"]), "height": int(video["height"]),
             "fps": float(num) / float(den or 1),
             "dur": float(data["format"]["duration"]),
-            "has_audio": any(s["codec_type"] == "audio" for s in data["streams"])}
+            "has_audio": any(s["codec_type"] == "audio" for s in data["streams"]),
+            "rate": next((int(s.get("sample_rate", 0)) for s in data["streams"]
+                          if s["codec_type"] == "audio"), 0)}
 
 
 def _run(cmd, what):
@@ -346,7 +348,8 @@ def assemble(timeline, seg_paths, overlays_dir, music, out_mp4):
     """Concat normalised segments, composite overlays, mix music, loudnorm -> reel.mp4."""
     overlays_dir = Path(overlays_dir)
     out_mp4 = Path(out_mp4)
-    work = out_mp4.parent
+    work = out_mp4.parent / "_work"  # intermediates stay out of the deliverable folder
+    work.mkdir(parents=True, exist_ok=True)
     entries = json.loads((overlays_dir / "overlays.json").read_text(encoding="utf-8"))
 
     concat = work / "concat.txt"
@@ -386,7 +389,7 @@ def assemble(timeline, seg_paths, overlays_dir, music, out_mp4):
     _run(["ffmpeg", "-y", "-v", "error", *inputs,
           "-filter_complex", graph, "-map", "[v]", "-map", "[a]", "-t", str(timeline["total"]),
           "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p",
-          "-c:a", "aac", "-b:a", "192k", str(out_mp4)], out_mp4.name)
+          "-c:a", "aac", "-ar", "48000", "-b:a", "192k", str(out_mp4)], out_mp4.name)
     return out_mp4
 
 
@@ -450,12 +453,13 @@ def main(argv=None):
         timeline = build_timeline(recipe, vn)
         outdir = Path(a.out) / timeline["outdir_name"]
         outdir.mkdir(parents=True, exist_ok=True)
-        render_overlays(recipe, timeline, outdir)
-        work = outdir / "_segments"
-        segs = prep_segments(timeline, work, recipe.get("site_audio_db", -12))
-        assemble(timeline, segs, outdir, music, outdir / "reel.mp4")
-        shutil.rmtree(work, ignore_errors=True)  # intermediates only kept when a step failed
+        render_overlays(recipe, timeline, outdir / "_overlays")
+        segs = prep_segments(timeline, outdir / "_segments", recipe.get("site_audio_db", -12))
+        assemble(timeline, segs, outdir / "_overlays", music, outdir / "reel.mp4")
         write_outputs(recipe, timeline, outdir)
+        # success -> only reel.mp4 + the 4 text files remain (intermediates kept on failure)
+        for junk_dir in ("_overlays", "_segments", "_work"):
+            shutil.rmtree(outdir / junk_dir, ignore_errors=True)
         print(f"-> {outdir / 'reel.mp4'}  ({timeline['total']}s)")
 
 

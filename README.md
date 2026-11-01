@@ -31,6 +31,8 @@ python3 studio.py                                  # review page -> http://127.0
 python3 cloudinary_upload.py --id 06-grease-and-fire
 python3 publish_buffer.py --check                  # dry run; --live to schedule
 python3 cleanup_cloudinary.py --live               # delete images 3 days after publish
+python3 reel.py reels/01-kitchen-reel.json --check       # validate a reel recipe + captions
+python3 reel.py reels/01-kitchen-reel.json --variant all # build every variant -> out/<id>-<variant>/
 ```
 
 Playwright and its Chromium build are already installed on this machine.
@@ -48,6 +50,24 @@ All 20 slides now report `ok`.
 **2. `render.py` cannot stop invented facts.** `check.py` does: it fails on any figure
 (`cfm`, `pa`, `kw`, `hp`, `mm`, `%`…), on contact details appearing on a slide, and on
 image names missing from `./images`.
+
+## Reel notes (`reel.py`)
+
+- Reels post **manually in the IG app** (the location pin and audio choice are
+  per-post pickers). Buffer stays carousels; a reel's `post.json` is a local note to
+  yourself, not a scheduler input.
+- **Music:** drop a commercially cleared track into `data/music/` and name it in the
+  recipe's `"music"` field. Without one the reel builds on the worksite audio alone.
+  @rahissheikhtrading is a business account, so Instagram's licensed library is off
+  limits — use Meta Sound Collection or Pixabay, not in-app trending songs.
+- Sources are 480px WhatsApp files: upscale softness is accepted, so shots stay
+  tight. Overlay copy and shot timings live in `reels/*.json` — re-run `--check`
+  after any edit (it also blocks invented figures, same as `check.py`).
+- Variants are mix-and-match: `hook` and `endcard` in each `variants[]` entry are
+  independent, so switching one is a one-field edit + rebuild.
+- Variant **a**'s end card uses the fan photo as delivered — it carries a
+  third-party Pioneer sticker/watermark (pending partner review); set that variant's
+  `endcard.type` to `"card"` to drop it.
 
 ## Copy notes
 
